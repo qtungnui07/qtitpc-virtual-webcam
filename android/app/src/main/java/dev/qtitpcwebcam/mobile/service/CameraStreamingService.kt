@@ -56,8 +56,13 @@ class CameraStreamingService : Service(), TransportListener {
 
     val listeners = mutableListOf<() -> Unit>()
 
+    // Transport callbacks arrive on the qtw-connect background thread; view
+    // access is only legal on the main thread, so dispatch there.
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
     fun notifyUi() {
-      synchronized(listeners) { listeners.toList() }.forEach { it() }
+      val snapshot = synchronized(listeners) { listeners.toList() }
+      uiHandler.post { snapshot.forEach { it() } }
     }
   }
 
