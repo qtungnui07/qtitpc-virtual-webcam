@@ -94,6 +94,9 @@ class MainActivity : android.app.Activity() {
   }
 
   private fun requestPermissionsIfNeeded() {
+    // Runtime permissions exist from API 23; below, permissions are granted at
+    // install time and checkSelfPermission would crash.
+    if (Build.VERSION.SDK_INT < 23) return
     val needed = mutableListOf<String>()
     if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
       needed.add(Manifest.permission.CAMERA)

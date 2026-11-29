@@ -9,7 +9,7 @@ android {
 
   defaultConfig {
     applicationId = "dev.qtitpcwebcam.mobile"
-    minSdk = 24
+    minSdk = 19  // Android 4.4 (KitKat): floor for MediaCodec + AES-GCM; Camera1 fallback below API 21
     targetSdk = 34
     versionCode = 1
     versionName = "1.0.0"

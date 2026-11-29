@@ -130,9 +130,12 @@ class DiscoveryResponder(
         serviceName = android.os.Build.MODEL
         serviceType = NSD_TYPE
         port = StreamTransport.DEFAULT_PORT
-        setAttribute("v", "1")
-        setAttribute("app", "1.0.0")
-        setAttribute("model", android.os.Build.MODEL)
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+          // TXT metadata is optional (API 21+); discovery works without it.
+          setAttribute("v", "1")
+          setAttribute("app", "1.0.0")
+          setAttribute("model", android.os.Build.MODEL)
+        }
       }
       nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registrationListener)
     } catch (e: Exception) {

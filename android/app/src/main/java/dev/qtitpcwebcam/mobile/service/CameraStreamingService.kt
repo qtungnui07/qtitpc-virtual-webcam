@@ -139,7 +139,7 @@ class CameraStreamingService : Service(), TransportListener {
       stopStreamingInternal()  // safe when idle; releases any previous session
       updateState("starting", "Khởi động encoder ${profile.width}x${profile.height}…")
       encoder.start(profile, profile.bitrateKbps, 2)
-      camera.start(profile, encoder.surface(), currentFacing, object : CameraController.Listener {
+      camera.start(profile, encoder, currentFacing, object : CameraController.Listener {
         override fun onCameraInterrupted(reason: String) {
           Log.w(TAG, "camera interrupted: $reason")
           transport.reportCameraInterrupted(reason)
@@ -166,7 +166,12 @@ class CameraStreamingService : Service(), TransportListener {
     transport.requestStopStreaming()
     stopStreamingInternal()
     updateState("idle", "Đã dừng stream")
-    stopForeground(STOP_FOREGROUND_REMOVE)
+    if (Build.VERSION.SDK_INT >= 24) {
+      stopForeground(STOP_FOREGROUND_REMOVE)
+    } else {
+      @Suppress("DEPRECATION")
+      stopForeground(true)
+    }
     stopSelf()
   }
 
@@ -189,7 +194,7 @@ class CameraStreamingService : Service(), TransportListener {
       encoder.stop()
       camera.stop()
       encoder.start(profile, profile.bitrateKbps, 2)
-      camera.start(profile, encoder.surface(), facing, object : CameraController.Listener {
+      camera.start(profile, encoder, facing, object : CameraController.Listener {
         override fun onCameraInterrupted(reason: String) {
           updateState("interrupted", "Camera bị gián đoạn ($reason)")
         }
@@ -222,6 +227,8 @@ class CameraStreamingService : Service(), TransportListener {
   }
 
   private fun batteryPercent(): Int {
+    // BATTERY_PROPERTY_CAPACITY exists from API 21 only.
+    if (Build.VERSION.SDK_INT < 21) return -1
     return try {
       val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
       bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -239,13 +246,19 @@ class CameraStreamingService : Service(), TransportListener {
                                         NotificationManager.IMPORTANCE_LOW)
       nm.createNotificationChannel(channel)
     }
+    // FLAG_IMMUTABLE exists from API 23; older platforms use update-current only.
+    val piFlags = if (Build.VERSION.SDK_INT >= 23) {
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    } else {
+      PendingIntent.FLAG_UPDATE_CURRENT
+    }
     val contentIntent = PendingIntent.getActivity(
       this, 0, Intent(this, MainActivity::class.java),
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      piFlags,
     )
     val stopIntent = PendingIntent.getService(
       this, 1, Intent(this, CameraStreamingService::class.java).setAction(ACTION_STOP),
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      piFlags,
     )
     val text = getString(R.string.notif_waiting)
     val n: Notification = if (Build.VERSION.SDK_INT >= 26) {

@@ -39,14 +39,22 @@ class PairingManager(context: Context) {
   }
 
   init {
-    wrapKey = try {
-      loadOrCreateWrapKey()
-    } catch (e: Exception) {
-      Log.e(TAG, "AndroidKeyStore unavailable (${e.message}) — keys stored obfuscated only")
+    // AndroidKeyStore AES key generation (KeyGenParameterSpec) exists from API
+    // 23 only; below, session keys use the obfuscated per-install pad fallback.
+    wrapKey = if (android.os.Build.VERSION.SDK_INT >= 23) {
+      try {
+        loadOrCreateWrapKey()
+      } catch (e: Exception) {
+        Log.e(TAG, "AndroidKeyStore unavailable (${e.message}) — keys stored obfuscated only")
+        null
+      }
+    } else {
+      Log.w(TAG, "API < 23: AndroidKeyStore wrap unsupported — keys stored obfuscated only")
       null
     }
   }
 
+  @android.annotation.TargetApi(23)
   private fun loadOrCreateWrapKey(): javax.crypto.SecretKey {
     val ks = java.security.KeyStore.getInstance("AndroidKeyStore")
     ks.load(null)
