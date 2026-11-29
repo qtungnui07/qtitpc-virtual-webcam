@@ -1,0 +1,39 @@
+# qtitpcwebcam — Windows CI: build desktop app + virtual cameras + tests.
+name: windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["windows/**", "tests/windows/**", "CMakeLists.txt", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", "tests/windows/**", "CMakeLists.txt"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure and build
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Test
+
+      - name: Run unit tests
+        run: .\build\windows\tests\windows\qtitpcwebcam-tests.exe
+
+      - name: Package installer
+        shell: pwsh
+        run: |
+          # Install Inno Setup in CI to produce the Setup.exe.
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" windows\installer\qtitpcwebcam.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qtitpcwebcam-windows
+          path: |
+            artifacts/
+            build/windows/windows/desktop/qtitpcwebcam-desktop.exe
+            build/windows/windows/virtual-camera/directshow/qtitpcwebcam-vc-dshow.dll
+            build/windows/windows/virtual-camera/media-foundation/qtitpcwebcam-mfcam.exe
