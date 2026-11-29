@@ -58,6 +58,8 @@ class Session : public std::enable_shared_from_this<Session> {
 
   void Start();
   void Close();
+  // Blocks until the read thread has fully finished its epilogue (or timeout).
+  bool WaitFinished(unsigned timeout_ms);
 
   const std::string& PeerIp() const { return peer_ip_; }
   const HelloInfo& Hello() const { return hello_; }
@@ -116,6 +118,7 @@ class Session : public std::enable_shared_from_this<Session> {
   std::string peer_ip_;
   NetServer* server_;
   std::thread read_thread_;
+  std::atomic<bool> finished_{false};
   HelloInfo hello_;
   proto::SessionCrypto crypto_;
 

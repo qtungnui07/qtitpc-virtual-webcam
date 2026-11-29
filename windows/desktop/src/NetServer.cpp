@@ -36,6 +36,10 @@ Session::~Session() { Close(); }
 void Session::Start() { read_thread_ = std::thread([this] { ReadLoop(); }); }
 
 void Session::Close() {
+  // Only close the socket. Never join here: Close() may run on the read
+  // thread itself (via ~Session when ReadLoop drops the last reference) or
+  // concurrently from the UI thread — joining caused self-join/double-join
+  // aborts. The read thread detaches its own thread in its epilogue instead.
   bool expected = false;
   if (closed_.compare_exchange_strong(expected, true)) {
     alive = false;
@@ -43,7 +47,15 @@ void Session::Close() {
     closesocket(sock_);
     sock_ = INVALID_SOCKET;
   }
-  if (read_thread_.joinable()) read_thread_.join();
+}
+
+bool Session::WaitFinished(unsigned timeout_ms) {
+  const uint64_t deadline = GetTickCount64() + timeout_ms;
+  while (!finished_.load()) {
+    if (GetTickCount64() >= deadline) return false;
+    Sleep(2);
+  }
+  return true;
 }
 
 bool Session::ReadExact(uint8_t* buf, size_t len) {
@@ -228,11 +240,16 @@ void Session::ReadLoop() {
 
   Log::Line("Session closed from %s", peer_ip_.c_str());
   alive = false;
+  Close();  // release the socket even when recv broke without an explicit Close
   if (server_->cb_.OnSessionClosed) {
     auto self = shared_from_this();
     server_->cb_.OnSessionClosed(self);
   }
   if (server_) server_->RemoveSession(shared_from_this());
+  // This thread may hold the last shared_ptr: detach so the destructor that
+  // follows (still on this thread) never sees a joinable std::thread.
+  if (read_thread_.joinable()) read_thread_.detach();
+  finished_ = true;
 }
 
 void Session::DispatchControl(const std::string& payload) {
@@ -402,9 +419,13 @@ void NetServer::Stop() {
   {
     std::lock_guard<std::mutex> lock(sessions_mutex_);
     snapshot = sessions_;
-    sessions_.clear();
   }
   for (auto& s : snapshot) s->Close();
+  for (auto& s : snapshot) s->WaitFinished(3000);
+  {
+    std::lock_guard<std::mutex> lock(sessions_mutex_);
+    sessions_.clear();
+  }
 }
 
 void NetServer::AcceptLoop() {
