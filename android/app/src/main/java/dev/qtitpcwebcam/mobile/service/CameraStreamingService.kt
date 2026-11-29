@@ -333,6 +333,9 @@ class CameraStreamingService : Service(), TransportListener {
   }
 
   override fun onPairingRequest(hostName: String, pin: String): Boolean {
+    // A stale decision must never auto-approve a later pairing: consume the
+    // decision exactly once, then reset it to null.
+    pairingDecision = null
     pairingPrompt = PairingPrompt(hostName, pin)
     notifyUi()
     startForegroundIfNeeded()
@@ -344,6 +347,7 @@ class CameraStreamingService : Service(), TransportListener {
       while (System.currentTimeMillis() < deadline) {
         val decision = pairingDecision
         if (decision != null) {
+          pairingDecision = null // consumed — do not leak into the next pairing
           pairingPrompt = null
           notifyUi()
           return decision
@@ -351,10 +355,12 @@ class CameraStreamingService : Service(), TransportListener {
         Thread.sleep(250)
       }
       pairingPrompt = null
+      pairingDecision = null // late tap must not approve a future pairing
       notifyUi()
       false
     } catch (_: InterruptedException) {
       pairingPrompt = null
+      pairingDecision = null
       false
     }
   }

@@ -370,7 +370,9 @@ void MainWindow::Paint(HDC hdc) {
                   RECT{devices_rc.left + 34, y - 1, devices_rc.right - 140, y + 20},
                   kText, g_font_body);
       wchar_t sub[128];
-      swprintf_s(sub, L"%s:%u", d.ip.c_str(), d.tcp_port);
+      // %s in a wide printf expects wchar_t*: convert the narrow UTF-8 IP first.
+      const std::wstring ipw = Utf8ToWide(d.ip);
+      swprintf_s(sub, L"%s:%u", ipw.c_str(), static_cast<unsigned>(d.tcp_port));
       DrawTextDim(mem, sub, RECT{devices_rc.left + 34, y + 18, devices_rc.right - 140, y + 36},
                   kTextDim, g_font_small);
       // Connect button per device.
