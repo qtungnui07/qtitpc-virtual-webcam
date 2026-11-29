@@ -57,8 +57,9 @@ Only profiles the camera **and** encoder both support are offered; if you
 force one via the desktop (`start_stream`), the phone answers
 `stream_rejected` with the reason. 1080p60 is experimental on most devices.
 
-## AndroidKeyStore unavailable (rare OEM builds)
+## AndroidKeyStore unavailable (rare OEM builds) or Android 4.4
 
 Trusted-device keys fall back to a per-install XOR pad (logged at startup);
 this is weaker than hardware-backed wrapping — pair only on trusted LANs or
-re-pair when you reinstall the app.
+re-pair when you reinstall the app. On Android 4.4-5.1 (API 19-22) this is
+the expected path: AndroidKeyStore AES key generation requires API 23+.

@@ -42,3 +42,19 @@ through different stacks:
 - MF camera: NV12 1280×720@30 (v1; follows the negotiated stream size on
   re-attach).
 - Wire: H.264 Annex-B, AES-256-GCM encrypted after pairing.
+
+### Android version support
+
+| Android version | Capture path | Notes |
+|---|---|---|
+| 5.0+ (API 21+) | Camera2 → encoder input Surface (zero-copy) | Primary path, hardware encode |
+| 4.4 (API 19-20) | Camera1 NV21 preview buffers → converter → encoder input buffers | No Camera2/no codec-enumeration APIs; the default AVC encoder is probed by trial-configure (NV12 preferred, I420 fallback) |
+
+- **Android 4.1-4.3 (API 16-18) is not supported**: the wire protocol requires
+  AES-256-GCM, which the platform JCA provider only offers from API 19, and
+  `MediaCodec` does not exist before API 16.
+- **Key wrap**: AndroidKeyStore AES-GCM wrapping requires API 23+; on 19-22
+  trusted-device keys are stored with the obfuscated per-install pad instead
+  (see docs/troubleshooting.md).
+- `session_key` wrap, runtime permissions, notification channels and the
+  camera foreground-service type degrade gracefully below API 23/26/29.

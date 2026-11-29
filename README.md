@@ -26,6 +26,8 @@ qtitpcwebcam Desktop  ──decode──► preview + stats
 
 - **Android app** (Kotlin, no external dependencies, ~0.9 MB APK)
   - Camera2 capture directly into the hardware H.264 encoder (zero preview)
+    on Android 5.0+; Camera1 + buffer-fed encoder fallback on Android 4.4
+    (Camera2 does not exist there)
   - Profiles: 480p@30, 720p@30, 1080p@30, 1080p@60 (only supported ones offered)
   - **Stealth Screen**: black interface, minimum brightness, immersive mode,
     touches ignored — exit via 3-second long-press (nothing hidden, no root,
@@ -71,7 +73,7 @@ docs/             architecture, installation, troubleshooting, compatibility
 
 | Component | Requirement |
 |---|---|
-| Phone | Android 7.0+ (primary test target: Huawei Nova 2i) |
+| Phone | Android 4.4+ (KitKat) — Camera2 path on 5.0+, Camera1 fallback on 4.4; primary test target: Huawei Nova 2i |
 | PC | Windows 10 x64 (DirectShow camera) / Windows 11 22H2+ (MF camera) |
 | Network | Same Wi-Fi/LAN, **no Internet needed** |
 | PC build | VS 2022/2026 C++ workload, CMake+Ninja (see `scripts/build-windows.ps1`) |
