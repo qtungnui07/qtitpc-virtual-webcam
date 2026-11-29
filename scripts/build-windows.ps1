@@ -50,7 +50,10 @@ $testStep
 "@ | Set-Content -Path $batch -Encoding Ascii
 
 Write-Host "Configure + build..."
-& cmd /c $batch 2>&1
+# Redirect stderr to stdout inside cmd: under Windows PowerShell 5.1 with
+# $ErrorActionPreference=Stop, native stderr lines with PS-level 2>&1 become
+# terminating NativeCommandErrors even when the command succeeds.
+& cmd /s /c " ""$batch"" 2>&1 "
 if ($LASTEXITCODE -ne 0) { Write-Error "Build failed ($LASTEXITCODE)" }
 
 Write-Host ""

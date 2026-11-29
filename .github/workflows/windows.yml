@@ -4,9 +4,9 @@ name: windows
 on:
   push:
     branches: [main]
-    paths: ["windows/**", "tests/windows/**", "CMakeLists.txt", ".github/workflows/windows.yml"]
+    paths: ["windows/**", "tests/windows/**", "scripts/**", "CMakeLists.txt", ".github/workflows/windows.yml"]
   pull_request:
-    paths: ["windows/**", "tests/windows/**", "CMakeLists.txt"]
+    paths: ["windows/**", "tests/windows/**", "scripts/**", "CMakeLists.txt"]
   workflow_dispatch:
 
 jobs:
