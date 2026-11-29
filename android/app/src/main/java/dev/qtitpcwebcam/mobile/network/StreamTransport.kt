@@ -67,6 +67,9 @@ class StreamTransport(
   private class PendingPairing(val desktopId: String, val host: String, val salt: ByteArray, val key: ByteArray)
   @Volatile private var pendingPairing: PendingPairing? = null
 
+  /** Desktop we answered with a reused pairing on the CURRENT session (stale-detection). */
+  @Volatile private var reusedAttemptFor: String? = null
+
   private var encoderStatsListener: ((Double, Double, Int, Double, Int) -> Unit)? = null
   fun setStatsProvider(p: (fps: Double, kbps: Double, dropped: Int, encMs: Double, battery: Int) -> Unit) {
     encoderStatsListener = p
@@ -183,7 +186,7 @@ class StreamTransport(
     return sendRawControl(msg)
   }
 
-  private fun sendRawControl(msg: JSONObject): Boolean {
+  private fun sendRawControl(msg: JSONObject, encrypt: Boolean = true): Boolean {
     val sock = socket ?: return false
     if (sock.isClosed) return false
     sendLock.withLock {
@@ -191,14 +194,25 @@ class StreamTransport(
         val payload = msg.toString().toByteArray(Charsets.UTF_8)
         val seq = ++sendSeq
         val ts = System.nanoTime() / 1000
-        val header = Proto.packHeader(Proto.TYPE_CONTROL, 0, seq, ts, payload.size, 0)
-        val encrypted = crypto.encrypt(Proto.TYPE_CONTROL, payload, header)
-        val flags = if (crypto.enabled) Proto.FLAG_ENCRYPTED else 0
-        val finalHeader = Proto.packHeader(Proto.TYPE_CONTROL, flags, seq, ts, encrypted.size, Proto.crc32(encrypted))
-        out?.let { o ->
-          o.write(finalHeader)
-          o.write(encrypted)
-          o.flush()
+        if (encrypt && crypto.enabled) {
+          val header = Proto.packHeader(Proto.TYPE_CONTROL, 0, seq, ts, payload.size, 0)
+          val encrypted = crypto.encrypt(Proto.TYPE_CONTROL, payload, header)
+          val finalHeader = Proto.packHeader(
+            Proto.TYPE_CONTROL, Proto.FLAG_ENCRYPTED,
+            seq, ts, encrypted.size, Proto.crc32(encrypted),
+          )
+          out?.let { o ->
+            o.write(finalHeader)
+            o.write(encrypted)
+            o.flush()
+          }
+        } else {
+          val header = Proto.packHeader(Proto.TYPE_CONTROL, 0, seq, ts, payload.size, Proto.crc32(payload))
+          out?.let { o ->
+            o.write(header)
+            o.write(payload)
+            o.flush()
+          }
         }
         return true
       } catch (e: Exception) {
@@ -262,6 +276,7 @@ class StreamTransport(
 
   private fun onConnected(sock: Socket) {
     crypto.reset()
+    reusedAttemptFor = null
     sendRawControl(JSONObject().apply {
       put("t", "hello")
       put("v", 1)
@@ -332,6 +347,14 @@ class StreamTransport(
         desktopName = msg.optString("host", desktopName ?: "desktop")
       }
       "pairing_begin" -> {
+        val id = msg.optString("desktop_id", "")
+        if (id.isNotEmpty() && reusedAttemptFor == id) {
+          // The desktop re-began pairing right after our reused announcement:
+          // its own trusted record is gone. Forget ours and pair fresh.
+          Log.w(TAG, "desktop lacks our stored key — forgetting stale trusted record")
+          pairing.forget(id)
+          reusedAttemptFor = null
+        }
         handlePairingBegin(msg)
       }
       "pairing_ok" -> {
@@ -373,12 +396,15 @@ class StreamTransport(
 
     val trusted = if (id.isNotEmpty()) pairing.getTrusted(id) else null
     if (trusted != null) {
-      // Trusted reconnect: install the stored key, desktop does the same.
+      // Trusted reconnect: install the stored key and announce it PLAINTEXT —
+      // the message carries no secrets, and a desktop whose own record was
+      // lost can still read it and re-initiate PIN pairing (see streaming.md).
       crypto.installKey(trusted.sessionKey)
+      reusedAttemptFor = id
       sendRawControl(JSONObject().apply {
         put("t", "pairing_ok")
         put("reused", true)
-      })
+      }, encrypt = false)
       listener.onPairingResult(true, true)
       listener.onStateChange("paired", "Tái kết nối máy tính đáng tin cậy: ${trusted.hostName}")
       if (wantStreaming.get()) {
@@ -388,6 +414,9 @@ class StreamTransport(
     }
 
     // New pairing: generate PIN + salt, ask the user, prove PIN knowledge.
+    // Always start plaintext: a previous failed attempt on this session must
+    // not encrypt the salt (the desktop has no key for it yet).
+    crypto.reset()
     val salt = PairingCrypto.randomBytes(16)
     val pin = String.format(
       "%06d",

@@ -123,6 +123,11 @@ class App {
   std::string active_profile_;
   std::string test_pin_;
   std::atomic<bool> want_streaming_{false};
+
+  // Stale-reuse detection: if a session closes right after a reused-pairing
+  // attempt, the phone no longer has the matching key — forget our record.
+  std::string reuse_attempt_phone_id_;
+  uint64_t reuse_attempt_tick_ = 0;
 };
 
 }  // namespace qtw

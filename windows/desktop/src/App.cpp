@@ -87,6 +87,18 @@ void App::OnSessionOpened(const std::shared_ptr<Session>&) {
 
 void App::OnSessionClosed(const std::shared_ptr<Session>& s) {
   if (s->IsStreaming()) s->SetStreaming(false);
+  // A session that dies within seconds of a reused-pairing attempt means the
+  // phone no longer holds the matching key: forget our stale record so the
+  // next hello falls through to fresh PIN pairing instead of looping.
+  const uint64_t now = GetTickCount64();
+  if (!reuse_attempt_phone_id_.empty() &&
+      s->Hello().phone_id == reuse_attempt_phone_id_ &&
+      now - reuse_attempt_tick_ < 5000) {
+    Log::Line("Reused pairing for %s failed immediately — forgetting stale key",
+              s->Hello().device_model.c_str());
+    Settings::Instance().Forget(reuse_attempt_phone_id_);
+    reuse_attempt_phone_id_.clear();
+  }
   NotifyUi(WM_APP_SESSION, 0, 0);
   NotifyUi(WM_APP_STREAM_STATE, 0, 0);
 }
@@ -127,6 +139,8 @@ bool App::TryReusePairing(const std::shared_ptr<Session>& s) {
   ok.Set("reused", Json::Bool(true));
   s->SendControl(ok);
   Log::Line("Reused pairing for %s", info.device_model.c_str());
+  reuse_attempt_phone_id_ = info.phone_id;
+  reuse_attempt_tick_ = GetTickCount64();
 
   if (want_streaming_ || Settings::Instance().autostart_stream) {
     SendStartStream(active_profile_.empty() ? Settings::Instance().profile : active_profile_);
@@ -158,6 +172,20 @@ void App::OnControl(const std::shared_ptr<Session>& s, Json msg) {
   if (type == "pairing_failed") {
     Log::Line("Pairing rejected by phone: %s", msg.GetString("msg", "").c_str());
     NotifyUi(WM_APP_PAIRING_RESULT, 0, 0);
+    return;
+  }
+  if (type == "pairing_ok") {
+    // Phone answered a reused-pairing announcement in plaintext. When we have
+    // no key for this phone, its trusted record is stale (our side lost it):
+    // re-initiate PIN pairing so both sides re-derive the key.
+    if (!s->Encrypted()) {
+      Log::Line("Phone claims reused pairing but we lack the key — re-pairing");
+      Json begin = Json::Object();
+      begin.Set("t", Json::String("pairing_begin"));
+      begin.Set("desktop_id", Json::String(Settings::Instance().desktop_id));
+      begin.Set("host", Json::String("qtitpcwebcam-desktop"));
+      s->SendControl(begin);
+    }
     return;
   }
   if (type == "stream_started") {
@@ -376,6 +404,13 @@ bool App::SubmitPin(const std::string& pin) {
     Json failed = Json::Object();
     failed.Set("t", Json::String("pairing_failed"));
     s->SendControl(failed);
+    // Make good on "the phone will show a new PIN": re-begin pairing so the
+    // phone generates a fresh salt/PIN on this session (plaintext again).
+    Json begin = Json::Object();
+    begin.Set("t", Json::String("pairing_begin"));
+    begin.Set("desktop_id", Json::String(Settings::Instance().desktop_id));
+    begin.Set("host", Json::String("qtitpcwebcam-desktop"));
+    s->SendControl(begin);
     return false;
   }
 
@@ -401,11 +436,17 @@ bool App::SubmitPin(const std::string& pin) {
 }
 
 void App::CancelPairing() {
-  std::lock_guard<std::mutex> lock(pairing_mutex_);
-  pending_salt_.clear();
-  pending_proof_.clear();
-  pairing_phone_id_.clear();
-  pairing_device_name_.clear();
+  {
+    std::lock_guard<std::mutex> lock(pairing_mutex_);
+    pending_salt_.clear();
+    pending_proof_.clear();
+    pairing_phone_id_.clear();
+    pairing_device_name_.clear();
+  }
+  // End the session: both sides then restart pairing from a clean plaintext
+  // state instead of continuing with a half-installed key.
+  const auto s = server_.PrimarySession();
+  if (s) s->Close();
 }
 
 // ---------------------------------------------------------------- preview/stats
