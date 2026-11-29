@@ -1,0 +1,16 @@
+<resources>
+  <string name="app_name">qtitpcwebcam</string>
+  <string name="notif_channel_name">Streaming</string>
+  <string name="notif_streaming">Camera đang stream đến %1$s</string>
+  <string name="notif_waiting">Đang chờ máy tính kết nối…</string>
+  <string name="btn_start">Bắt đầu stream</string>
+  <string name="btn_stop">Dừng stream</string>
+  <string name="btn_black">Stealth Screen</string>
+  <string name="btn_switch">Đổi camera</string>
+  <string name="stealth_exit_hint">Giữ ngón tay trên màn hình 3 giây để thoát</string>
+  <string name="stealth_exit_confirm">Thoát Stealth Screen</string>
+  <string name="pair_title">Cho phép ghép đôi?</string>
+  <string name="pair_msg">Máy tính <b>%1$s</b> muốn dùng camera của bạn.\nNhập mã này trên máy tính: <b>%2$s</b></string>
+  <string name="pair_allow">Cho phép</string>
+  <string name="pair_deny">Từ chối</string>
+</resources>

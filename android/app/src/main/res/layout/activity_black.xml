@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/black_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+  <TextView
+      android:id="@+id/stealth_hint"
+      android:layout_width="wrap_content" android:layout_height="wrap_content"
+      android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="40dp"
+      android:text="@string/stealth_exit_hint" android:textColor="#202020"
+      android:textSize="12sp" />
+
+  <Button
+      android:id="@+id/stealth_exit"
+      android:layout_width="wrap_content" android:layout_height="wrap_content"
+      android:layout_gravity="center" android:text="@string/stealth_exit_confirm"
+      android:textColor="#FFFFFF" android:background="@drawable/btn_accent"
+      android:paddingStart="24dp" android:paddingEnd="24dp"
+      android:visibility="gone" />
+</FrameLayout>

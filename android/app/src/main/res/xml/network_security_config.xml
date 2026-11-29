@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain TCP LAN streaming; TLS is not used by the qtitpcwebcam protocol
+     (session encryption is AES-GCM via the pairing key). Cleartext to private
+     LAN addresses is intentional and documented in protocol/streaming.md. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
