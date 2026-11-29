@@ -1,0 +1,47 @@
+# Build output
+build/
+build-*/
+out/
+dist/
+*.user
+*.aps
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk.idsig
+android/.cxx/
+
+# CMake/MSVC
+*.vcxproj
+*.vcxproj.filters
+CMakeUserPresets.json
+CMakeSettings.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Downloads / artifacts kept out of VCS
+_downloads/
+artifacts/
+*.apk
+*.aab
+*.exe
+*.dll
+*.lib
+*.exp
+*.obj
+*.pdb
+*.ilk
+
+# Logs
+*.log
+
+# OS
+Thumbs.db
+.DS_Store
