@@ -99,7 +99,9 @@ object Proto {
 
 /** Session crypto: AES-256-GCM with per-type nonce counters (see streaming.md §4). */
 class SessionCrypto {
-  private var key: ByteArray? = null
+  // installKey() runs on the pairing waiter thread while the read loop may
+  // decrypt concurrently — make the key visible across threads.
+  @Volatile private var key: ByteArray? = null
   private var sendCounterVideo = 0L
   private var sendCounterControl = 0L
 

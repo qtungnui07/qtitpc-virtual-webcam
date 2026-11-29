@@ -426,22 +426,28 @@ class StreamTransport(
     )
     val key = PairingCrypto.deriveKey(pin, salt)
 
-    val approved = listener.onPairingRequest(host, pin) // blocks on the user's decision
-    if (!approved) {
-      listener.onStateChange("rejected", "Từ chối ghép đôi với $host")
-      closeSocket()
-      return
+    listener.onStateChange("pairing_request", "Máy tính \"$host\" muốn ghép đôi — duyệt trên màn hình")
+    // Wait for the user's decision on a dedicated thread: the read loop must
+    // keep answering heartbeats while the user is approving/typing, otherwise
+    // the desktop idle-times-out mid-pairing and the PIN can never succeed.
+    kotlin.concurrent.thread(name = "qtw-pairing-wait") {
+      val approved = listener.onPairingRequest(host, pin) // blocks on the user's decision
+      if (!running.get()) return@thread
+      if (approved) {
+        sendRawControl(JSONObject().apply {
+          put("t", "pairing_salt")
+          put("salt_b64", PairingCrypto.b64encode(salt))
+          put("proof_b64", PairingCrypto.b64encode(PairingCrypto.proof(key)))
+        }, encrypt = false)
+        crypto.installKey(key)
+        if (id.isNotEmpty()) {
+          pendingPairing = PendingPairing(id, host, salt, key)
+        }
+        listener.onStateChange("pairing", "Ghép đôi — nhập mã PIN trên máy tính")
+      } else {
+        listener.onStateChange("rejected", "Từ chối ghép đôi với $host")
+        closeSocket()
+      }
     }
-
-    sendRawControl(JSONObject().apply {
-      put("t", "pairing_salt")
-      put("salt_b64", PairingCrypto.b64encode(salt))
-      put("proof_b64", PairingCrypto.b64encode(PairingCrypto.proof(key)))
-    })
-    crypto.installKey(key)
-    if (id.isNotEmpty()) {
-      pendingPairing = PendingPairing(id, host, salt, key)
-    }
-    listener.onStateChange("pairing", "Ghép đôi — nhập mã PIN trên máy tính")
   }
 }

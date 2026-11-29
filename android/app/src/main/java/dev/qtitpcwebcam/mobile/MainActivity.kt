@@ -24,7 +24,11 @@ class MainActivity : android.app.Activity() {
   private lateinit var btnToggle: Button
   private lateinit var btnSwitch: Button
   private lateinit var btnBlack: Button
-  private lateinit var pairingBox: TextView
+  private lateinit var pairingBox: android.view.View
+  private lateinit var pairingText: TextView
+  private lateinit var pairingPin: TextView
+  private lateinit var btnPairAllow: Button
+  private lateinit var btnPairDeny: Button
   private lateinit var ipNote: TextView
 
   private val uiRefresh = { refreshUi() }
@@ -45,7 +49,20 @@ class MainActivity : android.app.Activity() {
     btnSwitch = findViewById(R.id.btn_switch)
     btnBlack = findViewById(R.id.btn_black)
     pairingBox = findViewById(R.id.pairing_box)
+    pairingText = findViewById(R.id.pairing_text)
+    pairingPin = findViewById(R.id.pairing_pin)
+    btnPairAllow = findViewById(R.id.btn_pair_allow)
+    btnPairDeny = findViewById(R.id.btn_pair_deny)
     ipNote = findViewById(R.id.ip_note)
+
+    btnPairAllow.setOnClickListener {
+      ServiceHolder.instance?.answerPairing(true)
+      CameraStreamingService.notifyUi()
+    }
+    btnPairDeny.setOnClickListener {
+      ServiceHolder.instance?.answerPairing(false)
+      CameraStreamingService.notifyUi()
+    }
 
     val adapter = ArrayAdapter(
       this, android.R.layout.simple_spinner_item,
@@ -143,6 +160,7 @@ class MainActivity : android.app.Activity() {
       "connected" -> "● Máy tính đã kết nối"
       "paired" -> "● Đã ghép đôi"
       "pairing" -> "⇄ Đang ghép đôi"
+      "pairing_request" -> "❓ Máy tính muốn ghép đôi — chạm CHO PHÉP bên dưới"
       "connecting" -> "… Đang kết nối máy tính"
       "reconnecting" -> "⟳ Tự động kết nối lại"
       "interrupted" -> "! Camera bị gián đoạn"
@@ -159,19 +177,10 @@ class MainActivity : android.app.Activity() {
     val prompt = CameraStreamingService.pairingPrompt
     if (prompt != null && CameraStreamingService.pairingDecision == null) {
       pairingBox.visibility = View.VISIBLE
-      pairingBox.text = getString(R.string.pair_msg, prompt.host, prompt.pin) +
-        "\n\nChạm để CHO PHÉP — giữ chạm để TỪ CHỐI."
+      pairingText.text = "Máy tính \"$prompt.host\" muốn ghép đôi.\nNhập mã PIN này trên máy tính:"
+      pairingPin.text = prompt.pin
       btnToggle.isEnabled = false
       btnSwitch.isEnabled = false
-      pairingBox.setOnClickListener {
-        ServiceHolder.instance?.answerPairing(true)
-        CameraStreamingService.notifyUi()
-      }
-      pairingBox.setOnLongClickListener {
-        ServiceHolder.instance?.answerPairing(false)
-        CameraStreamingService.notifyUi()
-        true
-      }
     } else {
       pairingBox.visibility = View.GONE
       if (!isStreamingState()) {

@@ -395,7 +395,10 @@ bool App::SubmitPin(const std::string& pin) {
       key, reinterpret_cast<const uint8_t*>(pair_proof_string), 20);
 
   const auto s = server_.PrimarySession();
-  if (!s) return false;
+  if (!s) {
+    Log::Line("PIN submitted but the session is gone — phone will re-pair");
+    return false;
+  }
 
   if (expected.size() != proof.size()) return false;
   volatile uint8_t diff = 0;
